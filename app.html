@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest-app.json"><meta name="theme-color" content="#4f46e5"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cash Desk</title>
 <meta name="claude:search" content="Cash Desk is a phone-first money app for freelancers and solo earners. Set up balance, bills and loan EMIs once, then add a spend, a payment received or an invoice each day. The home screen shows balance, safe spend per day, a 12-month cash forecast with gap warnings, late invoices, the tax pot and the debt-free month. Works like a cash flow planner spreadsheet, with tabs at the bottom.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -642,4 +642,4 @@ gate();
 window.__cd={S:function(){return S},sample:sample,show:show,forecast:forecast,summary:summary,calc:calc};
 })();
 </script>
-</body></html>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script></body></html>
