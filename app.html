@@ -102,6 +102,7 @@ textarea{min-height:80px;font-size:13px}
 nav{border-top:2px solid var(--gold)}.tile .mid{color:var(--accent)}.tile .mid.x{color:inherit}
 
 /* soft tone */
+#money-seg{grid-auto-columns:max-content;overflow-x:auto;scrollbar-width:none}#money-seg::-webkit-scrollbar{display:none}#money-seg button{padding:11px 14px}.dayh{margin-bottom:2px}
 .seg button{font-size:13px;padding:11px 2px;white-space:nowrap}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 :root{--bg:#f6f0df;--card:#fffcf3;--line:#eee5c9;--chip:#f1ebd5;--ink:#233d2e;--muted:#80795d;--accent:#2f6b4d;--accent-ink:#fbf1cf;--good:#2f7d56;--warn:#b07a1f;--bad:#b4533f;--hero:#3b7656;--gold:#d8bb6a}
@@ -149,7 +150,7 @@ nav{border-top:1px solid var(--line);background:#fffcf3}nav button{font-weight:6
 </section>
 <section class="view" id="v-money" aria-label="Money">
   <h1>Money</h1>
-  <div class="seg" id="money-seg" role="group" aria-label="Section"><button type="button" data-s="inv" class="on">Invoices</button><button type="button" data-s="bills">Bills</button><button type="button" data-s="debts">Loans</button><button type="button" data-s="tax">Tax</button><button type="button" data-s="fol">Follow-ups</button></div>
+  <div class="seg" id="money-seg" role="group" aria-label="Section"><button type="button" data-s="sp" class="on">Spending</button><button type="button" data-s="inv">Invoices</button><button type="button" data-s="bills">Bills</button><button type="button" data-s="debts">Loans</button><button type="button" data-s="tax">Tax</button><button type="button" data-s="fol">Follow-ups</button></div>
   <div id="money-body" class="view on" style="display:flex"></div>
 </section>
 <section class="view" id="v-setup" aria-label="Setup"></section>
@@ -170,7 +171,7 @@ var LS=DEMO?'cashdesk.demo':'cashdesk.v1';
 var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var OUTCATS=['Food','Transport','Home','Health','Family','Work','Fun','Other'];
 function blank(){return {v:1,updated:0,settings:{cur:'\u20b9',balance:0,income:0,incomeDay:1,daily:0,tax:0,buffer:0,setup:false,sample:false},entries:[],invoices:[],bills:[],debts:[],taxes:[],follow:[]}}
-var S=blank(),DB=null,UID=null,addMode='spent',moneySec='inv',curView='home',openMon={};
+var S=blank(),DB=null,UID=null,addMode='spent',moneySec='sp',curView='home',openMon={};
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pad(n){return (n<10?'0':'')+n}
@@ -290,6 +291,7 @@ function renderHome(){
   if(m.late.length){var lt=m.late.reduce(function(a,v){return a+v.amt},0);h+='<div class="card alert"><div style="font-weight:800">'+m.late.length+' late invoice'+(m.late.length>1?'s':'')+' worth '+fmt(lt)+'</div><div class="sub">Past the payout date. Follow up with the client.</div><button type="button" class="btn sm ghost" style="margin-top:8px" data-go="money" data-sec="inv">See invoices</button></div>'}
   var gapTxt=m.gap?'Gap in '+ml(m.gap.ym):'No gap in 12 months';
   h+='<div class="tiles">'+tile('Safe to spend today',fmt(c.safe),c.sT>c.safe?'bad':'',fmt(c.sT)+' spent so far')+tile('Cash forecast',m.gap?'Gap':'Safe',m.gap?'bad':'good',gapTxt)+tile('Owed to you',fmt(m.owed),'',S.invoices.filter(function(v){return v.status!=='paid'}).length+' unpaid invoices')+tile('Lowest balance',fmt(m.low.close),m.low.close<0?'bad':'','in '+ml(m.low.ym))+tile('Tax pot, a year out',fmt(m.pot),m.pot<0?'bad':'','set aside '+(s.tax||0)+'% of income')+tile('Debt-free month',m.dfm||'None',m.dfm?'':'good',m.emis?fmt(m.emis)+' EMIs a month':'No EMIs added')+'</div>';
+  (function(){var td=c.sT,lim=c.safe,pct=lim>0?Math.min(100,td/lim*100):(td>0?100:0);h+='<div class="card"><div class="row"><h2 style="margin:0">Today</h2><span class="sub">'+fmt(td)+' spent of '+fmt(lim)+' safe</span></div><div class="bar'+(td>lim?' over':'')+'"><i style="width:'+pct+'%"></i></div><div class="row" style="margin-top:12px;gap:8px"><button type="button" class="btn sm" data-go="add" style="flex:1">Add a spend</button><button type="button" class="btn sm ghost" data-go="money" data-sec="sp" style="flex:1">All spending</button></div></div>'})();
   if(!S.invoices.length&&!DEMO)h+='<div class="card nudge"><div class="wt">Waiting on a client payment?</div><p class="sub">Add the invoice and it shows up in your forecast right away.</p><button type="button" class="btn sm" data-new="inv">Add an invoice</button></div>';
   /* next 14 days */
   var t=today(),end=addDays(t,14),ev=[];
@@ -394,10 +396,28 @@ function delEntry(id){
 function itemHtml(e){return '<div class="item"><div><div class="t">'+esc(e.cat)+(e.note?' &middot; '+esc(e.note):'')+'</div><div class="s">'+dl(e.date)+(e.type==='in'?' &middot; received':'')+'</div></div><div class="row" style="gap:2px"><span class="'+(e.type==='in'?'amt-in':'amt-out')+'">'+(e.type==='in'?'+':'-')+fmt(e.amt)+'</span><button type="button" class="x" data-del="'+esc(e.id)+'" aria-label="Delete entry">&times;</button></div></div>'}
 function renderToday(){var t=today(),l=S.entries.filter(function(e){return e.date===t}).sort(function(a,b){return b.ts-a.ts});$('today-list').innerHTML=l.length?l.map(itemHtml).join(''):'<div class="empty">Nothing yet today.</div>'}
 
+var spYm=null;
+function addMonthStr(ym,n){var d=new Date(+ym.slice(0,4),+ym.slice(5,7)-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
+function spendHtml(){
+  var t=today(),cur=t.slice(0,7),ym=spYm||cur,s=S.settings,h='';
+  var es=S.entries.filter(function(e){return e.date.slice(0,7)===ym});
+  var sum=function(l){return l.reduce(function(x,e){return x+e.amt},0)};
+  var daily=es.filter(function(e){return e.type==='out'&&!e.billId&&!e.debtId}),fixed=es.filter(function(e){return e.type==='out'&&(e.billId||e.debtId)}),inn=es.filter(function(e){return e.type==='in'});
+  var isCur=ym===cur,dim=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(),dn=isCur?new Date().getDate():dim,tot=sum(daily),avg=tot/Math.max(1,dn);
+  h+='<div class="card"><div class="row"><button type="button" class="btn sm ghost" data-sp="'+addMonthStr(ym,-1)+'" aria-label="Previous month">&lsaquo;</button><b>'+ml(ym)+'</b><button type="button" class="btn sm ghost" data-sp="'+addMonthStr(ym,1)+'" aria-label="Next month"'+(isCur?' disabled style="opacity:.35"':'')+'>&rsaquo;</button></div></div>';
+  h+='<div class="tiles">'+tile('Daily spending',fmt(tot),'',daily.length+' entries')+tile('Average per day',fmt(avg),s.daily&&avg>s.daily?'bad':'good',s.daily?'plan is '+fmt(s.daily)+' a day':'')+tile('Bills and EMIs paid',fmt(sum(fixed)))+tile('Money received',fmt(sum(inn)),'good')+'</div>';
+  h+='<button type="button" class="btn full" data-go="add">Add a spend</button>';
+  var cats={};daily.forEach(function(e){cats[e.cat]=(cats[e.cat]||0)+e.amt});var keys=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a]});
+  if(keys.length){var cm=cats[keys[0]];h+='<div class="card"><h2>Where it went</h2>';keys.forEach(function(k){h+='<div class="cat"><span>'+esc(k)+'</span><div class="bar"><i style="width:'+(cats[k]/cm*100)+'%"></i></div><b>'+fmt(cats[k])+'</b></div>'});h+='</div>'}
+  if(!es.length){h+='<div class="card"><div class="empty">Nothing logged in '+ml(ym)+'. Tap Add a spend and it shows up here, day by day.</div></div>';return h}
+  var days={};es.forEach(function(e){(days[e.date]=days[e.date]||[]).push(e)});
+  Object.keys(days).sort().reverse().forEach(function(d){var l=days[d].sort(function(a,b){return (b.ts||0)-(a.ts||0)}),dt=sum(l.filter(function(e){return e.type==='out'}));
+    h+='<div class="card"><div class="row dayh"><b>'+(d===t?'Today':dl(d))+'</b><span class="sub">'+(dt?'spent '+fmt(dt):'')+'</span></div><div class="list">'+l.map(itemHtml).join('')+'</div></div>'});
+  return h}
 function renderMoney(){
   [].forEach.call($('money-seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-s')===moneySec)});
   var h='',t=today(),box=$('money-body');
-  if(moneySec==='inv'){
+  if(moneySec==='sp'){h=spendHtml()}else if(moneySec==='inv'){
     h+='<button type="button" class="btn full" data-new="inv">New invoice</button><div class="card list">';
     var l=S.invoices.slice().sort(function(a,b){return (a.status==='paid')-(b.status==='paid')||(cashDate(a)<cashDate(b)?-1:1)});
     if(!l.length)h+='<div class="empty">No invoices yet. Add one when you send it. The plan then knows when cash lands.</div>';
@@ -483,6 +503,7 @@ document.addEventListener('click',function(e){
   var g=el.closest('[data-go]');if(g){if(g.getAttribute('data-sec'))moneySec=g.getAttribute('data-sec');show(g.getAttribute('data-go'));return}
   var seg=el.closest('#add-seg button');if(seg){addMode=seg.getAttribute('data-m');renderAddForm();return}
   var ms=el.closest('#money-seg button');if(ms){moneySec=ms.getAttribute('data-s');renderMoney();return}
+  var sp=el.closest('[data-sp]');if(sp&&!sp.disabled){spYm=sp.getAttribute('data-sp');renderMoney();return}
   var nw=el.closest('[data-new]');if(nw){newSheet(nw.getAttribute('data-new'));return}
   var mo=el.closest('.mon>button');if(mo){var c=mo.parentNode;c.classList.toggle('open');openMon[c.getAttribute('data-ym')]=c.classList.contains('open');return}
   var pay=el.closest('[data-pay]');if(pay){
