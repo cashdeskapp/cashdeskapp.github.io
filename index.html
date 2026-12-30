@@ -247,14 +247,14 @@ function calc(){
   var s=S.settings,t=today(),ym=t.slice(0,7),now=new Date(),inn=0,out=0,sT=0,sM=0,iM=0;
   S.entries.forEach(function(e){
     if(e.type==='in'){inn+=e.amt;if(e.date.slice(0,7)===ym)iM+=e.amt}
-    else{out+=e.amt;if(e.date===t)sT+=e.amt;if(e.date.slice(0,7)===ym)sM+=e.amt}
+    else{out+=e.amt;if(e.date===t&&!e.big)sT+=e.amt;if(e.date.slice(0,7)===ym&&!e.big)sM+=e.amt}
   });
   var bal=s.balance+inn-out,last=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),dl_=last-now.getDate()+1;
   var dues=dueState(),dueTotal=dues.reduce(function(a,b){return a+b.amt},0);
-  var safe=Math.max(0,bal-s.buffer-dueTotal)/dl_;
+  var safe=Math.max(0,bal+sT-s.buffer-dueTotal)/dl_,left=Math.max(0,safe-sT);
   var st='good',lab='On track';
   if(bal<s.buffer){st='bad';lab='Below your cushion'}else if(sT>safe){st='warn';lab='A little over today\u2019s limit'}
-  return {bal:bal,sT:sT,sM:sM,iM:iM,daysLeft:dl_,dues:dues,dueTotal:dueTotal,safe:safe,st:st,lab:lab,ym:ym};
+  return {left:left,bal:bal,sT:sT,sM:sM,iM:iM,daysLeft:dl_,dues:dues,dueTotal:dueTotal,safe:safe,st:st,lab:lab,ym:ym};
 }
 function cashDate(v){var d=addDays(v.date,v.terms);return d}
 function forecast(){
@@ -278,7 +278,7 @@ function forecast(){
       if(i>=first&&i-first<d.left){lines.push({t:'out',label:d.name+' EMI',amt:d.emi,date:ym+'-'+pad(Math.min(d.day,dim))})}
     });
     S.taxes.forEach(function(x){if(x.date.slice(0,7)===ym&&(i>0||x.date>=t)){lines.push({t:'tax',label:x.name,amt:x.amt,date:x.date})}});
-    if(s.daily>0){var dd=dim-from+1;if(dd>0)lines.push({t:'out',label:'Daily spending ('+dd+' days)',amt:s.daily*dd,date:ym+'-'+pad(from),daily:1})}
+    if(s.daily>0){var dd=dim-from+1;if(dd>0)lines.push({t:'out',label:'Daily spending ('+dd+' days)',amt:Math.max(0,s.daily*dd-(i===0?Math.min(s.daily,c.sT):0)),date:ym+'-'+pad(from),daily:1})}
     lines.forEach(function(l){
       if(l.t==='in'){inn+=l.amt;aside+=l.amt*(s.tax||0)/100}
       else if(l.t==='out')out+=l.amt;else taxp+=l.amt;
@@ -321,7 +321,7 @@ function renderHome(){
   h+='<div class="hi">'+greet()+'. Here is where you stand.</div><div class="card hero"><div class="sub">Money in hand</div><div class="big">'+fmt(c.bal)+'</div><div class="row" style="margin-top:12px"><span class="pill '+c.st+'">'+esc(c.lab)+'</span><span class="sub">'+c.daysLeft+' days left this month</span></div></div>';
   if(m.late.length){var lt=m.late.reduce(function(a,v){return a+v.amt},0);h+='<div class="card alert"><div style="font-weight:800">'+m.late.length+' late invoice'+(m.late.length>1?'s':'')+' worth '+fmt(lt)+'</div><div class="sub">Past the payout date. Follow up with the client.</div><button type="button" class="btn sm ghost" style="margin-top:8px" data-go="money" data-sec="inv">See invoices</button></div>'}
   var gapTxt=m.gap?'Gap in '+ml(m.gap.ym):'No gap in 12 months';
-  h+='<div class="tiles">'+tile('Safe to spend today',fmt(c.safe),c.sT>c.safe?'bad':'',fmt(c.sT)+' spent so far')+tile('Cash forecast',m.gap?'Gap':'Safe',m.gap?'bad':'good',gapTxt)+tile('Owed to you',fmt(m.owed),'',S.invoices.filter(function(v){return v.status!=='paid'}).length+' unpaid invoices')+tile('Lowest balance',fmt(m.low.close),m.low.close<0?'bad':'','in '+ml(m.low.ym))+tile('Tax pot, a year out',fmt(m.pot),m.pot<0?'bad':'','set aside '+(s.tax||0)+'% of income')+tile('Debt-free month',m.dfm||'None',m.dfm?'':'good',m.emis?fmt(m.emis)+' EMIs a month':'No EMIs added')+'</div>';
+  h+='<div class="tiles">'+tile('Safe to spend today',fmt(c.left),c.sT>c.safe?'bad':'',fmt(c.sT)+' spent of '+fmt(c.safe)+' today')+tile('Cash forecast',m.gap?'Gap':'Safe',m.gap?'bad':'good',gapTxt)+tile('Owed to you',fmt(m.owed),'',S.invoices.filter(function(v){return v.status!=='paid'}).length+' unpaid invoices')+tile('Lowest balance',fmt(m.low.close),m.low.close<0?'bad':'','in '+ml(m.low.ym))+tile('Tax pot, a year out',fmt(m.pot),m.pot<0?'bad':'','set aside '+(s.tax||0)+'% of income')+tile('Debt-free month',m.dfm||'None',m.dfm?'':'good',m.emis?fmt(m.emis)+' EMIs a month':'No EMIs added')+'</div>';
   (function(){var td=c.sT,lim=c.safe,pct=lim>0?Math.min(100,td/lim*100):(td>0?100:0);h+='<div class="card"><div class="row"><h2 style="margin:0">Today</h2><span class="sub">'+fmt(td)+' spent of '+fmt(lim)+' safe</span></div><div class="bar'+(td>lim?' over':'')+'"><i style="width:'+pct+'%"></i></div><div class="row" style="margin-top:12px;gap:8px"><button type="button" class="btn sm" data-go="add" style="flex:1">Add a spend</button><button type="button" class="btn sm ghost" data-go="money" data-sec="sp" style="flex:1">All spending</button></div></div>'})();
   if(S.debts.length){var o2=0,b2=0;S.debts.forEach(function(d){o2+=d.orig||d.balance;b2+=d.balance});var pc2=o2>0?Math.round((1-b2/o2)*100):0;h+='<div class="card"><div class="row"><h2 style="margin:0">Debt tracker</h2><button type="button" class="btn sm ghost" data-go="money" data-sec="debts">Open</button></div><div class="row" style="margin-top:8px"><span class="mid">'+fmt(m.tb)+'</span><span class="sub">'+(m.dfm?'free by '+m.dfm:'owed')+'</span></div><div class="bar"><i style="width:'+Math.max(2,pc2)+'%"></i></div><div class="sub" style="margin-top:6px">'+pc2+'% cleared &middot; EMIs '+fmt(m.emis)+' a month</div></div>'}
   if(!S.invoices.length&&!DEMO)h+='<div class="card nudge"><div class="wt">Waiting on a client payment?</div><p class="sub">Add the invoice and it shows up in your forecast right away.</p><button type="button" class="btn sm" data-new="inv">Add an invoice</button></div>';
@@ -396,9 +396,9 @@ function renderAddForm(){
   var box=$('add-form'),t=today();
   [].forEach.call($('add-seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-m')===addMode)});
   if(addMode==='spent'){
-    buildForm(box,[{k:'amt',type:'big',label:'Amount ('+(S.settings.cur||'')+')'},{k:'cat',type:'chips',label:'Category',opts:OUTCATS,def:OUTCATS[0]},{k:'note',label:'Note (optional)',ph:'Lunch, auto, groceries'},{k:'date',type:'date',label:'Date',def:t}],'Save',function(v){
+    buildForm(box,[{k:'amt',type:'big',label:'Amount ('+(S.settings.cur||'')+')'},{k:'kind',type:'chips',label:'Type of spend',opts:['Everyday','Big one-time'],def:'Everyday'},{k:'cat',type:'chips',label:'Category',opts:OUTCATS,def:OUTCATS[0]},{k:'note',label:'Note (optional)',ph:'Lunch, flight ticket, groceries'},{k:'date',type:'date',label:'Date',def:t}],'Save',function(v){
       var a=num(v.amt);if(a<=0){toast('Enter an amount');return}
-      addEntry({id:uid('e'),type:'out',cat:v.cat,amt:a,note:v.note.trim(),date:v.date||today(),ts:Date.now()});toast('Saved');renderAddForm();renderAll();
+      var en={id:uid('e'),type:'out',cat:v.cat,amt:a,note:v.note.trim(),date:v.date||today(),ts:Date.now()};if(v.kind==='Big one-time')en.big=1;addEntry(en);toast('Saved');renderAddForm();renderAll();
     });
   }else if(addMode==='got'){
     var inv=unpaidInvoices(),opts=[['','Not an invoice (other money in)']].concat(inv.map(function(v){return [v.id,v.client+(v.project?' \u00b7 '+v.project:'')+' \u00b7 '+fmt(v.amt)]}));
@@ -425,7 +425,7 @@ function delEntry(id){
   if(e.debtId){var d=S.debts.filter(function(v){return v.id===e.debtId})[0];if(d)d.left+=1}
   S.entries=S.entries.filter(function(x){return x.id!==id});save();
 }
-function itemHtml(e){return '<div class="item"><div><div class="t">'+esc(e.cat)+(e.note?' &middot; '+esc(e.note):'')+'</div><div class="s">'+dl(e.date)+(e.type==='in'?' &middot; received':'')+'</div></div><div class="row" style="gap:2px"><span class="'+(e.type==='in'?'amt-in':'amt-out')+'">'+(e.type==='in'?'+':'-')+fmt(e.amt)+'</span><button type="button" class="x" data-del="'+esc(e.id)+'" aria-label="Delete entry">&times;</button></div></div>'}
+function itemHtml(e){return '<div class="item"><div><div class="t">'+esc(e.cat)+(e.note?' &middot; '+esc(e.note):'')+'</div><div class="s">'+dl(e.date)+(e.type==='in'?' &middot; received':'')+(e.big?' &middot; big one-time':'')+'</div></div><div class="row" style="gap:2px"><button type="button" class="x" data-edit="'+esc(e.id)+'" aria-label="Edit amount">&#9998;</button><span class="'+(e.type==='in'?'amt-in':'amt-out')+'">'+(e.type==='in'?'+':'-')+fmt(e.amt)+'</span><button type="button" class="x" data-del="'+esc(e.id)+'" aria-label="Delete entry">&times;</button></div></div>'}
 function renderToday(){var t=today(),l=S.entries.filter(function(e){return e.date===t}).sort(function(a,b){return b.ts-a.ts});$('today-list').innerHTML=l.length?l.map(itemHtml).join(''):'<div class="empty">Nothing yet today.</div>'}
 
 var spYm=null;
@@ -451,10 +451,10 @@ function spendHtml(){
   var t=today(),cur=t.slice(0,7),ym=spYm||cur,s=S.settings,h='';
   var es=S.entries.filter(function(e){return e.date.slice(0,7)===ym});
   var sum=function(l){return l.reduce(function(x,e){return x+e.amt},0)};
-  var daily=es.filter(function(e){return e.type==='out'&&!e.billId&&!e.debtId}),fixed=es.filter(function(e){return e.type==='out'&&(e.billId||e.debtId)}),inn=es.filter(function(e){return e.type==='in'});
+  var daily=es.filter(function(e){return e.type==='out'&&!e.billId&&!e.debtId&&!e.big}),fixed=es.filter(function(e){return e.type==='out'&&(e.billId||e.debtId)}),inn=es.filter(function(e){return e.type==='in'});
   var isCur=ym===cur,dim=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(),dn=isCur?new Date().getDate():dim,tot=sum(daily),avg=tot/Math.max(1,dn);
   h+='<div class="card"><div class="row"><button type="button" class="btn sm ghost" data-sp="'+addMonthStr(ym,-1)+'" aria-label="Previous month">&lsaquo;</button><b>'+ml(ym)+'</b><button type="button" class="btn sm ghost" data-sp="'+addMonthStr(ym,1)+'" aria-label="Next month"'+(isCur?' disabled style="opacity:.35"':'')+'>&rsaquo;</button></div></div>';
-  h+='<div class="tiles">'+tile('Daily spending',fmt(tot),'',daily.length+' entries')+tile('Average per day',fmt(avg),s.daily&&avg>s.daily?'bad':'good',s.daily?'plan is '+fmt(s.daily)+' a day':'')+tile('Bills and EMIs paid',fmt(sum(fixed)))+tile('Money received',fmt(sum(inn)),'good')+'</div>';
+  h+='<div class="tiles">'+tile('Daily spending',fmt(tot),'',daily.length+' entries')+tile('Average per day',fmt(avg),s.daily&&avg>s.daily?'bad':'good',s.daily?'plan is '+fmt(s.daily)+' a day':'')+tile('Bills and EMIs paid',fmt(sum(fixed)))+tile('Big one-time spends',fmt(sum(es.filter(function(e){return e.type==='out'&&e.big}))),'')+tile('Money received',fmt(sum(inn)),'good')+'</div>';
   h+='<button type="button" class="btn full" data-go="add">Add a spend</button>';
   var cats={};daily.forEach(function(e){cats[e.cat]=(cats[e.cat]||0)+e.amt});var keys=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a]});
   if(keys.length){var cm=cats[keys[0]];h+='<div class="card"><h2>Where it went</h2>';keys.forEach(function(k){h+='<div class="cat"><span>'+esc(k)+'</span><div class="bar"><i style="width:'+(cats[k]/cm*100)+'%"></i></div><b>'+fmt(cats[k])+'</b></div>'});h+='</div>'}
@@ -575,7 +575,7 @@ document.addEventListener('click',function(e){
     if(kind==='bill'){var b=S.bills.filter(function(x){return x.id===id})[0];if(b){addEntry({id:uid('e'),type:'out',cat:'Bills',amt:b.amt,note:b.name,date:today(),ts:Date.now(),billId:b.id,ym:ym});toast(b.name+' paid')}}
     else{var d=S.debts.filter(function(x){return x.id===id})[0];if(d){if(!d.orig)d.orig=d.balance;d.balance=Math.max(0,d.balance-Math.max(0,d.emi-d.balance*(d.rate||0)/1200));d.left=Math.max(0,d.left-1);addEntry({id:uid('e'),type:'out',cat:'EMI',amt:d.emi,note:d.name,date:today(),ts:Date.now(),debtId:d.id,ym:ym});toast('EMI marked paid')}}
     renderAll();return}
-  var dl_=el.closest('[data-del]');if(dl_){delEntry(dl_.getAttribute('data-del'));toast('Deleted');renderAll();return}
+  var ed_=el.closest('[data-edit]');if(ed_){var eid=ed_.getAttribute('data-edit'),ee=S.entries.filter(function(x){return x.id===eid})[0];if(ee){var nv=prompt('New amount',ee.amt);if(nv!==null){var na=num(nv);if(na>0){ee.amt=na;if(ee.invId){var iv2=S.invoices.filter(function(v){return v.id===ee.invId})[0];}save();toast('Updated');renderAll()}}}return}var dl_=el.closest('[data-del]');if(dl_){delEntry(dl_.getAttribute('data-del'));toast('Deleted');renderAll();return}
   var rm=el.closest('[data-rm]');if(rm){var r=rm.getAttribute('data-rm').split(':'),k=r[0],id2=r.slice(1).join(':');
     var map={inv:'invoices',bill:'bills',debt:'debts',tax:'taxes',fol:'follow'};S[map[k]]=S[map[k]].filter(function(x){return x.id!==id2});save();renderAll();return}
   var dn=el.closest('[data-done]');if(dn){var f=S.follow.filter(function(x){return x.id===dn.getAttribute('data-done')})[0];if(f){f.done=!f.done;save();renderAll()}return}
@@ -651,7 +651,7 @@ function gate(){
   lockScreen('');
 }
 gate();
-window.__cd={S:function(){return S},sample:sample,show:show,forecast:forecast,summary:summary,calc:calc};
+window.__cd={S:function(){return S},setS:function(x){S=x},blank:blank,today:today,sample:sample,show:show,forecast:forecast,summary:summary,calc:calc};
 })();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script></body></html>
